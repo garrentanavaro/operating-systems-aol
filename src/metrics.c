@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "metrics.h"
 
 void compute_metrics(const Process procs[], int n, const SimResult *r, Metrics *m)
@@ -26,22 +27,6 @@ void compute_metrics(const Process procs[], int n, const SimResult *r, Metrics *
     m->cpu_util         = 100.0 * r->busy_time / r->total_time;
     m->throughput       = 1000.0 * n / r->total_time;
     m->avg_quantum      = r->dispatches ? (double)r->sum_quantum / r->dispatches : 0;
-}
-
-void print_workload(const Process procs[], int n)
-{
-    printf("Initial sample processes:\n");
-    printf("  %-4s %-10s %-8s %-11s %-8s %s\n",
-           "PID", "Type", "Arrival", "Burst time", "I/O time", "CPU bursts");
-    for (int i = 0; i < n; i++) {
-        const Process *p = &procs[i];
-        printf("  %-4s %-10s %-8d %-11d %-8d ", p->name, proc_type_str(p->type),
-               p->arrival_time, process_total_cpu(p), process_total_io(p));
-        for (int b = 0; b < p->n_cpu_bursts; b++)
-            printf(b ? ", %d" : "%d", p->cpu_bursts[b]);
-        printf("\n");
-    }
-    printf("\n");
 }
 
 void print_results(const Process procs[], int n, const SimConfig *cfg,
@@ -93,20 +78,4 @@ void print_comparison(const char *scenario, int cs, const Metrics *st, const Met
     cmp_row("Throughput (proc/s)",       st->throughput,     dy->throughput);
     cmp_row("Total time (ms)",           st->total_time,     dy->total_time);
     cmp_row("Average quantum (ms)",      st->avg_quantum,    dy->avg_quantum);
-}
-
-void csv_header(FILE *f)
-{
-    fprintf(f, "scenario,algorithm,context_switch_ms,avg_waiting,avg_turnaround,avg_response,"
-               "wait_cpu_bound,wait_io_bound,wait_mixed,context_switches,cpu_util,"
-               "throughput_per_s,total_time,avg_quantum\n");
-}
-
-void csv_row(FILE *f, const char *scenario, const char *algo, int cs, const Metrics *m)
-{
-    fprintf(f, "%s,%s,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%.2f,%.3f,%d,%.2f\n",
-            scenario, algo, cs, m->avg_waiting, m->avg_turnaround, m->avg_response,
-            m->avg_waiting_type[CPU_BOUND], m->avg_waiting_type[IO_BOUND],
-            m->avg_waiting_type[MIXED], m->context_switches, m->cpu_util,
-            m->throughput, m->total_time, m->avg_quantum);
 }

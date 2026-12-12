@@ -7,8 +7,7 @@ typedef struct {
     int dynamic;          // 0 = static RR, 1 = dynamic quantum
     int initial_quantum;  // ms
     int context_switch;   // ms
-    int verbose;          // print a text log
-    int display;          // real-time screen instead of the text log
+    int display;          // show the real-time screen
     int delay_ms;         // pause between screen updates
 } SimConfig;
 
