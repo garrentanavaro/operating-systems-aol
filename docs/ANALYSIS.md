@@ -19,7 +19,8 @@ The program simulates a single-CPU time-sharing system with a virtual clock (in 
 |---|---|
 | CPU usage of a slice | time the process actually ran ÷ quantum given × 100% |
 | Quantum limits | 20 ms minimum, 400 ms maximum |
-| Context switch cost | 2 ms by default (also tested with 0, 5 and 10 ms) |
+| When the quantum is adjusted | after every slice, also when the process blocks for I/O or finishes before the quantum expires (otherwise usage would always be 100% and the quantum could never increase) |
+| Context switch cost | 2 ms |
 | Context switch counted when | the CPU moves to a different process |
 | I/O | every process has its own I/O device, so I/O of different processes can overlap |
 | Ready queue order | processes that arrive or finish I/O during a slice are queued before the preempted process |
@@ -58,15 +59,11 @@ Each workload has 6 processes. Every process alternates between CPU bursts and I
 | Throughput (proc/s) | **2.29** | 2.18 | **1.65** | 1.56 | **4.79** | 4.78 |
 | Average quantum (ms) | 100.00 | 25.32 | 100.00 | 21.63 | 100.00 | 311.54 |
 
-The better value in each pair is in bold. The full results for all context switch costs are in `results.csv` (menu option 3).
-
-![Average waiting time per workload](images/waiting_by_workload.png)
+The better value in each pair is in bold. These numbers are printed by menu option 3 of the program.
 
 ## 3. Observations
 
 ### 3.1 The quantum moves to one extreme
-
-![Quantum over time](images/quantum_over_time.png)
 
 - **Mixed and CPU-heavy:** CPU-bound and mixed processes almost always use the whole quantum (usage 100%), so the quantum keeps dropping by 20% until it reaches the 20 ms minimum. I/O-bound processes sometimes raise it a little, but the next CPU-bound process brings it straight back down.
 - **I/O-heavy:** most slices are short I/O-bound bursts with low usage, so the quantum keeps growing until it reaches the 400 ms maximum.
@@ -75,20 +72,23 @@ The quantum does not settle near 100 ms. It goes to whichever limit the dominant
 
 ### 3.2 Who gains and who loses
 
-![Waiting time by process type](images/waiting_by_type.png)
+| Avg waiting time (ms) | Mixed: Static | Mixed: Dynamic | CPU-heavy: Static | CPU-heavy: Dynamic | I/O-heavy: Static | I/O-heavy: Dynamic |
+|---|---|---|---|---|---|---|
+| CPU-bound processes | **1502.00** | 1676.00 | **2215.00** | 2534.00 | 442.00 | **360.00** |
+| I/O-bound processes | 1195.50 | **653.50** | 1326.00 | **475.00** | **498.75** | 878.00 |
+| Mixed processes | 1179.00 | **1093.00** | 1439.00 | **1387.00** | **226.00** | 426.00 |
 
 - With a small quantum (Mixed and CPU-heavy workloads), **I/O-bound processes gain the most**. Their waiting time drops by 45% (Mixed) and 64% (CPU-heavy), because they get the CPU back quickly after their I/O finishes.
 - **CPU-bound processes lose.** They are preempted every 20 ms, wait through more rounds and pay more context switches. Their waiting time rises by 12–14%.
 - In the I/O-heavy workload it is the other way around. With a 400 ms quantum, the single CPU-bound process runs for a long time without interruption. Its waiting time drops by 19%, while I/O-bound processes wait 76% longer and mixed processes 89% longer.
 
-### 3.3 Context switch cost decides the result
+### 3.3 The cost of more context switches
 
-![Effect of context switch cost](images/context_switch_effect.png)
-
-- A smaller quantum means many more context switches: 101 vs 34 in Mixed and 156 vs 36 in CPU-heavy. Each one wastes CPU time, which is why CPU utilization drops by about 5%.
-- **Mixed:** dynamic RR has lower turnaround when context switches cost 0–5 ms, but becomes worse at 10 ms.
-- **CPU-heavy:** dynamic RR is only better when context switches are free (0 ms). From 2 ms on it is worse, and the gap grows with the cost.
-- **I/O-heavy:** dynamic RR is worse at every cost. The problem here is the large quantum, not context switch overhead.
+- A smaller quantum means many more context switches: 101 vs 34 in Mixed and 156 vs 36 in CPU-heavy.
+- At 2 ms each, that is 202 ms vs 68 ms of switching in Mixed, and 312 ms vs 72 ms in CPU-heavy. This time is wasted, so CPU utilization drops by about 5% and all processes finish later (total time +134 ms in Mixed, +220 ms in CPU-heavy).
+- **Mixed:** the gain for I/O-bound processes is larger than this overhead, so dynamic RR still wins on average waiting and turnaround time.
+- **CPU-heavy:** most processes are CPU-bound, so the overhead hits almost everyone. The gain for the single I/O-bound process is not enough, and dynamic RR is worse on average.
+- **I/O-heavy:** dynamic RR even has slightly fewer context switches (23 vs 25). The problem here is the large quantum, not the overhead.
 
 ### 3.4 Why the rule can backfire
 
@@ -96,13 +96,13 @@ The quantum is calculated from the usage of the **previous** process but given t
 
 ## 4. Conclusion
 
-Dynamic quantum adjustment does **not** always perform better than traditional round robin. The result depends on the workload and on the context switch cost:
+Dynamic quantum adjustment does **not** always perform better than traditional round robin. The result depends on the workload:
 
 | Situation | Better choice |
 |---|---|
-| Mixed workload, cheap context switch (≤ 5 ms) | Dynamic RR: lower waiting, turnaround and response time |
+| Mixed workload | Dynamic RR: lower waiting, turnaround and response time |
 | Interactive / I/O-bound processes mixed with CPU-bound ones | Dynamic RR: I/O-bound processes respond much faster |
-| CPU-heavy workload with a real context switch cost | Static RR: fewer context switches, higher CPU utilization |
+| CPU-heavy workload | Static RR: fewer context switches, higher CPU utilization |
 | I/O-heavy workload | Static RR: dynamic RR grows the quantum too much |
 
 Throughput and CPU utilization were never better with dynamic RR, because the dynamic quantum either adds context switches or hands a long quantum to the wrong process.

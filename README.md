@@ -26,12 +26,12 @@ simulator.exe
 Menu:
 1. Static Round Robin
 2. Dynamic Quantum Round Robin
-3. Compare both (all workloads, saves results.csv)
+3. Compare both (all workloads)
 
-Options:
+Option:
 - `--delay 200` : display speed in ms (default 500)
-- `--cs 5` : context switch cost in ms (default 2)
-- `--log` : text log instead of the live display
+
+Context switch cost is 2 ms.
 
 Make the terminal window big enough, otherwise the display gets cut off.
 
@@ -42,7 +42,7 @@ Make the terminal window big enough, otherwise the display gets cut off.
 - `src/scheduler.c` - round robin simulation
 - `src/quantum.c` - CPU usage and quantum adjustment
 - `src/display.c` - live console display
-- `src/metrics.c` - results, comparison table, CSV
+- `src/metrics.c` - results and comparison table
 - `docs/ANALYSIS.md` - analysis of the results
 
 ## Result
