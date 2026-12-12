@@ -3,105 +3,154 @@
 #include <string.h>
 #include "process.h"
 #include "scheduler.h"
+#include "metrics.h"
 
 #define INITIAL_QUANTUM 100
-#define CONTEXT_SWITCH  0
+#define CONTEXT_SWITCH  2
 #define DISPLAY_DELAY   500
+#define CSV_FILE        "results.csv"
 
-static void print_workload(const Process procs[], int n)
+static const int cs_values[] = {0, 2, 5, 10};
+#define N_CS ((int)(sizeof cs_values / sizeof cs_values[0]))
+
+static int read_choice(const char *prompt, int lo, int hi)
 {
-    printf("Initial sample processes:\n");
-    printf("  %-4s %-10s %-8s %-11s %-8s %s\n",
-           "PID", "Type", "Arrival", "Burst time", "I/O time", "CPU bursts");
-    for (int i = 0; i < n; i++) {
-        const Process *p = &procs[i];
-        printf("  %-4s %-10s %-8d %-11d %-8d ", p->name, proc_type_str(p->type),
-               p->arrival_time, process_total_cpu(p), process_total_io(p));
-        for (int b = 0; b < p->n_cpu_bursts; b++)
-            printf(b ? ", %d" : "%d", p->cpu_bursts[b]);
-        printf("\n");
-    }
-    printf("\n");
+    int c;
+    printf("%s", prompt);
+    if (scanf("%d", &c) != 1 || c < lo || c > hi)
+        return -1;
+    return c;
 }
 
-static void print_results(const Process procs[], int n, const SimConfig *cfg, const SimResult *r)
+static void simulate(int scenario, int dynamic, int cs, Process procs[], int *n,
+                     SimResult *res, Metrics *m)
 {
-    double sum_wt = 0, sum_tat = 0, sum_rt = 0;
-
-    printf("\n  %-4s %-10s %-8s %-6s %-5s %-7s %-10s %-8s %s\n", "PID", "Type", "Arrival",
-           "Burst", "I/O", "Finish", "Turnaround", "Waiting", "Response");
-    for (int i = 0; i < n; i++) {
-        const Process *p = &procs[i];
-        int tat = p->finish_time - p->arrival_time;
-        int wt  = p->waiting_time;
-        int rt  = p->first_run_time - p->arrival_time;
-        sum_wt += wt; sum_tat += tat; sum_rt += rt;
-        printf("  %-4s %-10s %-8d %-6d %-5d %-7d %-10d %-8d %d\n",
-               p->name, proc_type_str(p->type), p->arrival_time, process_total_cpu(p),
-               process_total_io(p), p->finish_time, tat, wt, rt);
-    }
-
-    printf("\n  Average waiting time    : %.2f ms\n", sum_wt / n);
-    printf("  Average turnaround time : %.2f ms\n", sum_tat / n);
-    printf("  Average response time   : %.2f ms\n", sum_rt / n);
-    printf("  Context switches        : %d\n", r->context_switches);
-    printf("  CPU utilization         : %.2f %%\n", 100.0 * r->busy_time / r->total_time);
-    printf("  Throughput              : %.4f process/ms\n", (double)n / r->total_time);
-
-    if (cfg->dynamic) {
-        printf("  Quantum increases       : %d\n", r->quantum_increases);
-        printf("  Quantum decreases       : %d\n", r->quantum_decreases);
-        printf("  Quantum range           : %d - %d ms\n", r->min_quantum, r->max_quantum);
-        printf("  Average quantum         : %.2f ms\n", (double)r->sum_quantum / r->dispatches);
-    }
+    SimConfig cfg = {
+        .dynamic         = dynamic,
+        .initial_quantum = INITIAL_QUANTUM,
+        .context_switch  = cs,
+    };
+    *n = load_workload(scenario, procs);
+    run_simulation(procs, *n, &cfg, res);
+    compute_metrics(procs, *n, res, m);
 }
 
-// usage: simulator [--log] [--delay ms]
+static void run_comparison(int cs)
+{
+    Process   procs[MAX_PROCESSES];
+    SimResult res;
+    Metrics   st[N_SCENARIOS][N_CS], dy[N_SCENARIOS][N_CS];
+    Metrics   st_main, dy_main;
+    int       n;
+
+    for (int s = 0; s < N_SCENARIOS; s++) {
+        simulate(s, 0, cs, procs, &n, &res, &st_main);
+        simulate(s, 1, cs, procs, &n, &res, &dy_main);
+        print_comparison(scenario_name(s), cs, &st_main, &dy_main);
+
+        for (int c = 0; c < N_CS; c++) {
+            simulate(s, 0, cs_values[c], procs, &n, &res, &st[s][c]);
+            simulate(s, 1, cs_values[c], procs, &n, &res, &dy[s][c]);
+        }
+    }
+
+    printf("\n=== Effect of context switch cost ===\n");
+    printf("  %-10s %-7s %13s %13s %13s %13s\n", "Workload", "CS(ms)",
+           "Static WT", "Dynamic WT", "Static TAT", "Dynamic TAT");
+    for (int s = 0; s < N_SCENARIOS; s++)
+        for (int c = 0; c < N_CS; c++)
+            printf("  %-10s %-7d %13.2f %13.2f %13.2f %13.2f\n", scenario_name(s), cs_values[c],
+                   st[s][c].avg_waiting, dy[s][c].avg_waiting,
+                   st[s][c].avg_turnaround, dy[s][c].avg_turnaround);
+
+    FILE *f = fopen(CSV_FILE, "w");
+    if (!f) {
+        printf("\nCould not write %s\n", CSV_FILE);
+        return;
+    }
+    csv_header(f);
+    for (int s = 0; s < N_SCENARIOS; s++)
+        for (int c = 0; c < N_CS; c++) {
+            csv_row(f, scenario_name(s), "static",  cs_values[c], &st[s][c]);
+            csv_row(f, scenario_name(s), "dynamic", cs_values[c], &dy[s][c]);
+        }
+    fclose(f);
+    printf("\nResults saved to %s\n", CSV_FILE);
+}
+
+static void run_single(int dynamic, int scenario, int cs, int log_mode, int delay)
+{
+    Process   procs[MAX_PROCESSES];
+    SimResult res;
+    Metrics   m;
+    int n = load_workload(scenario, procs);
+
+    SimConfig cfg = {
+        .dynamic         = dynamic,
+        .initial_quantum = INITIAL_QUANTUM,
+        .context_switch  = cs,
+        .verbose         = log_mode,
+        .display         = !log_mode,
+        .delay_ms        = delay,
+    };
+
+    if (log_mode) {
+        printf("\n--- %s, workload: %s ---\n\n",
+               dynamic ? "Dynamic Quantum Round Robin" : "Static Round Robin",
+               scenario_name(scenario));
+        print_workload(procs, n);
+    }
+
+    run_simulation(procs, n, &cfg, &res);
+    compute_metrics(procs, n, &res, &m);
+
+    printf("\n--- Final results ---\n");
+    print_results(procs, n, &cfg, &res, &m);
+}
+
+// usage: simulator [--log] [--delay ms] [--cs ms]
 //   --log    print a text log instead of the real-time screen
 //   --delay  pause between screen updates (default 500 ms)
+//   --cs     context switch cost (default 2 ms)
 int main(int argc, char *argv[])
 {
-    Process procs[MAX_PROCESSES];
-    int n = load_sample_workload(procs);
-    int choice = 0;
     int log_mode = 0;
-    int delay = DISPLAY_DELAY;
+    int delay    = DISPLAY_DELAY;
+    int cs       = CONTEXT_SWITCH;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--log") == 0)
             log_mode = 1;
         else if (strcmp(argv[i], "--delay") == 0 && i + 1 < argc)
             delay = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--cs") == 0 && i + 1 < argc)
+            cs = atoi(argv[++i]);
     }
 
     printf("=== Time-Sharing Simulator ===\n");
     printf("1. Static Round Robin (q = %d ms)\n", INITIAL_QUANTUM);
     printf("2. Dynamic Quantum Round Robin\n");
-    printf("Choose: ");
-    if (scanf("%d", &choice) != 1 || choice < 1 || choice > 2) {
+    printf("3. Compare Static vs Dynamic (all workloads)\n");
+    int mode = read_choice("Choose: ", 1, 3);
+    if (mode < 0) {
         printf("Invalid choice.\n");
         return 1;
     }
 
-    SimConfig cfg = {
-        .dynamic         = (choice == 2),
-        .initial_quantum = INITIAL_QUANTUM,
-        .context_switch  = CONTEXT_SWITCH,
-        .verbose         = log_mode,
-        .display         = !log_mode,
-        .delay_ms        = delay,
-    };
-    SimResult res;
-
-    if (log_mode) {
-        printf("\n--- %s ---\n\n", cfg.dynamic ? "Dynamic Quantum Round Robin" : "Static Round Robin");
-        print_workload(procs, n);
+    if (mode == 3) {
+        run_comparison(cs);
+        return 0;
     }
 
-    run_simulation(procs, n, &cfg, &res);
+    printf("\nWorkload:\n");
+    for (int s = 0; s < N_SCENARIOS; s++)
+        printf("%d. %s\n", s + 1, scenario_name(s));
+    int scenario = read_choice("Choose: ", 1, N_SCENARIOS);
+    if (scenario < 0) {
+        printf("Invalid choice.\n");
+        return 1;
+    }
 
-    printf("\n--- Final results ---\n");
-    print_results(procs, n, &cfg, &res);
-
+    run_single(mode == 2, scenario - 1, cs, log_mode, delay);
     return 0;
 }
