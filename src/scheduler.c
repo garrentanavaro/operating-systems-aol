@@ -9,16 +9,15 @@
 
 static void emit(const SimConfig *cfg, const char *fmt, ...)
 {
+    if (!cfg->display)
+        return;
+
     char line[128];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
-
-    if (cfg->display)
-        display_add_event(line);
-    else if (cfg->verbose)
-        puts(line);
+    display_add_event(line);
 }
 
 static void refresh(const SimConfig *cfg, const Frame *fr)
@@ -188,7 +187,7 @@ void run_simulation(Process procs[], int n, const SimConfig *cfg, SimResult *res
             if (quantum > res->max_quantum) res->max_quantum = quantum;
 
             emit(cfg, "%19s usage %5.1f%%, %s, quantum %d -> %d",
-                 "", usage, adjustment_str(adj), prev, quantum);
+                 "", usage, adjustment_str(adj, prev, quantum), prev, quantum);
         }
 
         // processes that became ready during this run go in before the preempted one

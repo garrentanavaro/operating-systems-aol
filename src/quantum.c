@@ -29,12 +29,17 @@ int next_quantum(int quantum, Adjustment adj)
     return q;
 }
 
-const char *adjustment_str(Adjustment adj)
+// prev/next are the quantum before and after, to tell when it was stopped by a limit
+const char *adjustment_str(Adjustment adj, int prev, int next)
 {
     switch (adj) {
-    case ADJ_INCREASE: return "+20% (low usage)";
-    case ADJ_KEEP:     return "no change";
-    case ADJ_DECREASE: return "-20% (high usage)";
-    default:           return "-";
+    case ADJ_INCREASE:
+        return next == prev ? "none (low usage, already at maximum)" : "+20% (low usage)";
+    case ADJ_DECREASE:
+        return next == prev ? "none (high usage, already at minimum)" : "-20% (high usage)";
+    case ADJ_KEEP:
+        return "no change (usage 40-80%)";
+    default:
+        return "-";
     }
 }

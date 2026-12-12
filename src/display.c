@@ -160,7 +160,7 @@ void display_draw(const Frame *f)
         out("  CPU Utilization   : -");
     endline();
     if (f->dynamic)
-        out("  Quantum Adjustment: %s", adjustment_str(f->adj));
+        out("  Quantum Adjustment: %s", adjustment_str(f->adj, f->prev_quantum, f->quantum));
     else
         out("  Quantum Adjustment: none (static quantum)");
     endline();
