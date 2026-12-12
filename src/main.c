@@ -21,7 +21,7 @@ static void print_workload(const Process procs[], int n)
     printf("\n");
 }
 
-static void print_results(const Process procs[], int n, const SimResult *r)
+static void print_results(const Process procs[], int n, const SimConfig *cfg, const SimResult *r)
 {
     double sum_wt = 0, sum_tat = 0, sum_rt = 0;
 
@@ -44,26 +44,43 @@ static void print_results(const Process procs[], int n, const SimResult *r)
     printf("  Context switches        : %d\n", r->context_switches);
     printf("  CPU utilization         : %.2f %%\n", 100.0 * r->busy_time / r->total_time);
     printf("  Throughput              : %.4f process/ms\n", (double)n / r->total_time);
+
+    if (cfg->dynamic) {
+        printf("  Quantum increases       : %d\n", r->quantum_increases);
+        printf("  Quantum decreases       : %d\n", r->quantum_decreases);
+        printf("  Quantum range           : %d - %d ms\n", r->min_quantum, r->max_quantum);
+        printf("  Average quantum         : %.2f ms\n", (double)r->sum_quantum / r->dispatches);
+    }
 }
 
 int main(void)
 {
     Process procs[MAX_PROCESSES];
     int n = load_sample_workload(procs);
+    int choice = 0;
 
-    printf("=== Time-Sharing Simulator (Static Round Robin) ===\n\n");
-    print_workload(procs, n);
+    printf("=== Time-Sharing Simulator ===\n");
+    printf("1. Static Round Robin (q = %d ms)\n", INITIAL_QUANTUM);
+    printf("2. Dynamic Quantum Round Robin\n");
+    printf("Choose: ");
+    if (scanf("%d", &choice) != 1 || choice < 1 || choice > 2) {
+        printf("Invalid choice.\n");
+        return 1;
+    }
 
     SimConfig cfg = {
-        .dynamic         = 0,
+        .dynamic         = (choice == 2),
         .initial_quantum = INITIAL_QUANTUM,
         .context_switch  = CONTEXT_SWITCH,
         .verbose         = 1,
     };
     SimResult res;
 
+    printf("\n--- %s ---\n\n", cfg.dynamic ? "Dynamic Quantum Round Robin" : "Static Round Robin");
+    print_workload(procs, n);
+
     run_simulation(procs, n, &cfg, &res);
-    print_results(procs, n, &res);
+    print_results(procs, n, &cfg, &res);
 
     return 0;
 }
