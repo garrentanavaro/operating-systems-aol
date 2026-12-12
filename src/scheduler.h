@@ -4,23 +4,21 @@
 #include "process.h"
 
 typedef struct {
-    int dynamic;          /* 0 = Static RR, 1 = Dynamic RR (Tahap 3)          */
-    int initial_quantum;  /* ms, sesuai soal: 100                              */
-    int context_switch;   /* biaya context switch dalam ms (0 = diabaikan)     */
-    int verbose;          /* 1 = cetak log setiap kali proses dijalankan       */
+    int dynamic;          // 0 = static RR, 1 = dynamic quantum
+    int initial_quantum;  // ms
+    int context_switch;   // ms
+    int verbose;
 } SimConfig;
 
 typedef struct {
-    int total_time;        /* waktu saat proses terakhir selesai               */
-    int busy_time;         /* waktu CPU benar-benar menjalankan proses         */
-    int idle_time;         /* waktu CPU menganggur (ready queue kosong)        */
-    int switch_time;       /* total waktu habis untuk context switch           */
-    int context_switches;  /* jumlah perpindahan proses                        */
-    int dispatches;        /* jumlah kali scheduler memberi CPU ke proses      */
+    int total_time;
+    int busy_time;
+    int idle_time;
+    int switch_time;
+    int context_switches;
+    int dispatches;
 } SimResult;
 
-/* Jalankan simulasi Round Robin. procs harus terurut berdasarkan arrival_time.
- * Setiap proses di-reset di awal, jadi workload yang sama bisa dipakai ulang. */
 void run_simulation(Process procs[], int n, const SimConfig *cfg, SimResult *res);
 
 #endif

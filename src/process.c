@@ -43,7 +43,6 @@ void process_reset(Process *p)
     p->finish_time        = -1;
 }
 
-/* Helper untuk membuat proses dengan satu burst CPU. */
 static void make_process(Process *p, int pid, ProcType type, int arrival, int cpu_burst)
 {
     memset(p, 0, sizeof *p);
@@ -58,11 +57,6 @@ static void make_process(Process *p, int pid, ProcType type, int arrival, int cp
 
 int load_sample_workload(Process procs[])
 {
-    /* Workload kecil Tahap 1, cukup sederhana untuk dicek dengan tangan.
-     * TODO Tahap 2: beri setiap jenis proses pola burst CPU/I/O-nya sendiri:
-     *   CPU-bound : burst CPU panjang, I/O jarang     (mis. 400, io 20, 350)
-     *   I/O-bound : burst CPU pendek, I/O sering      (mis. 20, io 80, 15, io 80, ...)
-     *   Mixed     : di antara keduanya                (mis. 120, io 50, 90, io 50, ...) */
     int n = 0;
     make_process(&procs[n++], 1, CPU_BOUND, 0,  350);
     make_process(&procs[n++], 2, IO_BOUND,  0,  120);

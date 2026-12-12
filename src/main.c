@@ -2,8 +2,8 @@
 #include "process.h"
 #include "scheduler.h"
 
-#define INITIAL_QUANTUM 100  /* ms, sesuai soal          */
-#define CONTEXT_SWITCH  0    /* ms, Tahap 1 diabaikan     */
+#define INITIAL_QUANTUM 100
+#define CONTEXT_SWITCH  0
 
 static void print_workload(const Process procs[], int n)
 {
@@ -15,7 +15,6 @@ static void print_workload(const Process procs[], int n)
     printf("\n");
 }
 
-/* TODO Tahap 5: pindahkan ke metrics.c dan tambahkan perbandingan Static vs Dynamic. */
 static void print_results(const Process procs[], int n, const SimResult *r)
 {
     double sum_wt = 0, sum_tat = 0, sum_rt = 0;
@@ -26,8 +25,6 @@ static void print_results(const Process procs[], int n, const SimResult *r)
         const Process *p = &procs[i];
         int burst = process_total_cpu(p);
         int tat   = p->finish_time - p->arrival_time;
-        /* Tahap 1 belum ada I/O, jadi waiting = turnaround - burst CPU.
-         * TODO Tahap 2: kurangi juga total waktu I/O. */
         int wt    = tat - burst;
         int rt    = p->first_run_time - p->arrival_time;
         sum_wt += wt; sum_tat += tat; sum_rt += rt;
@@ -49,7 +46,7 @@ int main(void)
     Process procs[MAX_PROCESSES];
     int n = load_sample_workload(procs);
 
-    printf("=== Time-Sharing Simulator (Tahap 1: Static Round Robin) ===\n\n");
+    printf("=== Time-Sharing Simulator (Static Round Robin) ===\n\n");
     print_workload(procs, n);
 
     SimConfig cfg = {
