@@ -23,9 +23,11 @@ typedef struct {
     ProcState state;
     int       cur_burst;
     int       remaining_in_burst;
-    int       io_remaining;
+    int       io_done_at;         // time the current I/O finishes
+    int       ready_since;        // time the process last entered the ready queue
 
     int       cpu_time_used;
+    int       waiting_time;       // total time spent in the ready queue
     int       first_run_time;     // -1 = never ran
     int       finish_time;
 } Process;
@@ -34,6 +36,7 @@ const char *proc_type_str(ProcType t);
 const char *proc_state_str(ProcState s);
 
 int  process_total_cpu(const Process *p);
+int  process_total_io(const Process *p);
 void process_reset(Process *p);
 int  load_sample_workload(Process procs[]);
 
