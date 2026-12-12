@@ -38,6 +38,9 @@ const char *proc_state_str(ProcState s);
 int  process_total_cpu(const Process *p);
 int  process_total_io(const Process *p);
 void process_reset(Process *p);
-int  load_sample_workload(Process procs[]);
+#define N_SCENARIOS 3
+
+const char *scenario_name(int s);
+int  load_workload(int s, Process procs[]);   // procs sorted by arrival
 
 #endif
