@@ -3,6 +3,7 @@
 #include <limits.h>
 #include "scheduler.h"
 #include "queue.h"
+#include "quantum.h"
 
 static void make_ready(Process *p, int idx, int t, Queue *ready)
 {
@@ -69,6 +70,9 @@ void run_simulation(Process procs[], int n, const SimConfig *cfg, SimResult *res
     int last_running = -1;
     int quantum      = cfg->initial_quantum;
 
+    res->min_quantum = quantum;
+    res->max_quantum = quantum;
+
     while (finished < n) {
         admit_ready(procs, n, &next_arrival, now, &ready, cfg->verbose);
 
@@ -91,6 +95,7 @@ void run_simulation(Process procs[], int n, const SimConfig *cfg, SimResult *res
             now += cfg->context_switch;
         }
         res->dispatches++;
+        res->sum_quantum += quantum;
 
         p->waiting_time += now - p->ready_since;
         p->state = STATE_RUNNING;
@@ -128,6 +133,22 @@ void run_simulation(Process procs[], int n, const SimConfig *cfg, SimResult *res
             finished++;
             if (cfg->verbose)
                 printf("  -> TERMINATED\n");
+        }
+
+        if (cfg->dynamic) {
+            double usage   = cpu_usage(run, quantum);
+            Adjustment adj = quantum_adjustment(usage);
+            int prev       = quantum;
+
+            quantum = next_quantum(quantum, adj);
+            if (quantum > prev) res->quantum_increases++;
+            if (quantum < prev) res->quantum_decreases++;
+            if (quantum < res->min_quantum) res->min_quantum = quantum;
+            if (quantum > res->max_quantum) res->max_quantum = quantum;
+
+            if (cfg->verbose)
+                printf("%19s usage %5.1f%%, %s, quantum %d -> %d\n",
+                       "", usage, adjustment_str(adj), prev, quantum);
         }
 
         // processes that became ready during this run go in before the preempted one

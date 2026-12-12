@@ -17,6 +17,12 @@ typedef struct {
     int switch_time;
     int context_switches;
     int dispatches;
+
+    int quantum_increases;
+    int quantum_decreases;
+    int min_quantum;
+    int max_quantum;
+    long sum_quantum;     // for the average quantum per dispatch
 } SimResult;
 
 void run_simulation(Process procs[], int n, const SimConfig *cfg, SimResult *res);
