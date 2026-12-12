@@ -1,78 +1,50 @@
 # Dynamic Quantum Time-Sharing Simulator
 
-A C program that simulates a time-sharing (round robin) CPU scheduler whose time quantum changes based on CPU usage, and compares it with traditional round robin.
+Operating Systems AoL project. Simulates round robin scheduling where the quantum changes based on CPU usage, then compares it with normal round robin (fixed quantum).
 
-## How the dynamic quantum works
+Quantum rules (starts at 100 ms):
+- CPU usage < 40% -> quantum +20%
+- CPU usage 40-80% -> no change
+- CPU usage > 80% -> quantum -20%
 
-- The initial quantum is 100 ms.
-- After each time slice, the CPU usage of that slice is calculated (time used ÷ quantum given) and the quantum for the next process is adjusted:
-  - usage < 40%: quantum +20% (low CPU utilization)
-  - usage 40–80%: quantum unchanged
-  - usage > 80%: quantum −20% (high CPU utilization)
-- The quantum stays between 20 ms and 400 ms.
-
-## Features
-
-- Sample CPU-bound, I/O-bound and mixed processes that alternate between CPU and I/O bursts
-- Three workloads: Mixed, CPU-heavy and I/O-heavy
-- Real-time console display showing:
-  - every process with its type, burst time, remaining time, state, CPU time used and waiting time
-  - running process and ready queue
-  - current quantum, previous quantum, CPU utilization and quantum adjustment
-  - recent Gantt chart and event log
-- Final results: waiting, turnaround and response time, context switches, CPU utilization and throughput
-- Comparison mode: static vs dynamic round robin on all workloads, with results saved to `results.csv`
+CPU usage = time the process ran / quantum given. Quantum is limited to 20-400 ms.
 
 ## Build
-
-Requires GCC (for example MinGW on Windows).
 
 ```
 make
 ```
 
-or, without make:
-
-```
-build.bat
-```
+or `build.bat` if you don't have make.
 
 ## Run
 
 ```
-simulator.exe [--delay ms] [--cs ms] [--log]
+simulator.exe
 ```
-
-| Option | Description |
-|---|---|
-| `--delay ms` | pause between screen updates, default 500 |
-| `--cs ms` | context switch cost, default 2 |
-| `--log` | print a text log instead of the real-time display |
 
 Menu:
-
-1. Static Round Robin (q = 100 ms)
+1. Static Round Robin
 2. Dynamic Quantum Round Robin
-3. Compare Static vs Dynamic (all workloads)
+3. Compare both (all workloads, saves results.csv)
 
-For options 1 and 2 you then choose the workload. Use a maximized terminal window so the whole display fits on the screen.
+Options:
+- `--delay 200` : display speed in ms (default 500)
+- `--cs 5` : context switch cost in ms (default 2)
+- `--log` : text log instead of the live display
 
-## Project structure
+Make the terminal window big enough, otherwise the display gets cut off.
 
-```
-src/
-  main.c        menu, single run and comparison mode
-  process.c/.h  process model and sample workloads
-  queue.c/.h    ready queue
-  scheduler.c/.h round robin simulation
-  quantum.c/.h  CPU usage and quantum adjustment rules
-  display.c/.h  real-time console display
-  metrics.c/.h  metrics, comparison table and CSV export
-docs/
-  ANALYSIS.md   result analysis
-  images/       charts used in the analysis
-```
+## Files
 
-## Results
+- `src/process.c` - process struct and sample workloads (CPU-bound, I/O-bound, mixed)
+- `src/queue.c` - ready queue
+- `src/scheduler.c` - round robin simulation
+- `src/quantum.c` - CPU usage and quantum adjustment
+- `src/display.c` - live console display
+- `src/metrics.c` - results, comparison table, CSV
+- `docs/ANALYSIS.md` - analysis of the results
 
-Dynamic quantum does not always beat traditional round robin. It helps I/O-bound processes in a mixed workload when context switches are cheap, but it is worse for CPU-heavy workloads with a real context switch cost and for I/O-heavy workloads. See [docs/ANALYSIS.md](docs/ANALYSIS.md) for the full analysis.
+## Result
+
+Dynamic quantum is not always better. It helps I/O-bound processes in the mixed workload, but it's worse in the CPU-heavy and I/O-heavy workloads once context switch cost is included. Details in [docs/ANALYSIS.md](docs/ANALYSIS.md).
