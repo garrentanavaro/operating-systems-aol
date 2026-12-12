@@ -8,10 +8,16 @@
 static void print_workload(const Process procs[], int n)
 {
     printf("Initial sample processes:\n");
-    printf("  %-4s %-10s %-8s %s\n", "PID", "Type", "Arrival", "Burst time");
-    for (int i = 0; i < n; i++)
-        printf("  %-4s %-10s %-8d %d ms\n", procs[i].name, proc_type_str(procs[i].type),
-               procs[i].arrival_time, process_total_cpu(&procs[i]));
+    printf("  %-4s %-10s %-8s %-11s %-8s %s\n",
+           "PID", "Type", "Arrival", "Burst time", "I/O time", "CPU bursts");
+    for (int i = 0; i < n; i++) {
+        const Process *p = &procs[i];
+        printf("  %-4s %-10s %-8d %-11d %-8d ", p->name, proc_type_str(p->type),
+               p->arrival_time, process_total_cpu(p), process_total_io(p));
+        for (int b = 0; b < p->n_cpu_bursts; b++)
+            printf(b ? ", %d" : "%d", p->cpu_bursts[b]);
+        printf("\n");
+    }
     printf("\n");
 }
 
@@ -19,18 +25,17 @@ static void print_results(const Process procs[], int n, const SimResult *r)
 {
     double sum_wt = 0, sum_tat = 0, sum_rt = 0;
 
-    printf("\n  %-4s %-10s %-8s %-6s %-7s %-10s %-8s %s\n",
-           "PID", "Type", "Arrival", "Burst", "Finish", "Turnaround", "Waiting", "Response");
+    printf("\n  %-4s %-10s %-8s %-6s %-5s %-7s %-10s %-8s %s\n", "PID", "Type", "Arrival",
+           "Burst", "I/O", "Finish", "Turnaround", "Waiting", "Response");
     for (int i = 0; i < n; i++) {
         const Process *p = &procs[i];
-        int burst = process_total_cpu(p);
-        int tat   = p->finish_time - p->arrival_time;
-        int wt    = tat - burst;
-        int rt    = p->first_run_time - p->arrival_time;
+        int tat = p->finish_time - p->arrival_time;
+        int wt  = p->waiting_time;
+        int rt  = p->first_run_time - p->arrival_time;
         sum_wt += wt; sum_tat += tat; sum_rt += rt;
-        printf("  %-4s %-10s %-8d %-6d %-7d %-10d %-8d %d\n",
-               p->name, proc_type_str(p->type), p->arrival_time, burst,
-               p->finish_time, tat, wt, rt);
+        printf("  %-4s %-10s %-8d %-6d %-5d %-7d %-10d %-8d %d\n",
+               p->name, proc_type_str(p->type), p->arrival_time, process_total_cpu(p),
+               process_total_io(p), p->finish_time, tat, wt, rt);
     }
 
     printf("\n  Average waiting time    : %.2f ms\n", sum_wt / n);
