@@ -1,0 +1,6 @@
+# Build output
+*.exe
+*.o
+
+# Simulation output
+*.csv
