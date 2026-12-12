@@ -1,6 +1,6 @@
 CC      = gcc
 CFLAGS  = -std=c99 -Wall -Wextra -O2
-SRC     = src/main.c src/process.c src/queue.c src/scheduler.c src/quantum.c
+SRC     = src/main.c src/process.c src/queue.c src/scheduler.c src/quantum.c src/display.c
 TARGET  = simulator.exe
 
 $(TARGET): $(SRC) src/*.h
